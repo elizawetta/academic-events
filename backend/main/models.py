@@ -1,9 +1,9 @@
+from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
-from django.contrib.auth.models import AbstractUser
 
 
 class CustomUser(AbstractUser):
@@ -12,12 +12,20 @@ class CustomUser(AbstractUser):
         APPROVED = "approved", "Подтверждён"
 
     approval_status = models.CharField(
-        "Статус подтверждения", max_length=10, choices=ApprovalStatus,
-        default=ApprovalStatus.PENDING, editable=False, db_index=True,
+        "Статус подтверждения",
+        max_length=10,
+        choices=ApprovalStatus,
+        default=ApprovalStatus.PENDING,
+        editable=False,
+        db_index=True,
     )
     approved_by = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, editable=False,
-        related_name="approved_profiles", verbose_name="Кто подтвердил",
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
+        related_name="approved_profiles",
+        verbose_name="Кто подтвердил",
     )
     approved_at = models.DateTimeField("Дата подтверждения", null=True, editable=False)
 
@@ -35,9 +43,13 @@ class CustomUser(AbstractUser):
         return role in self.roles
 
     def save(self, *args, **kwargs):
-        if self.pk and not self.employee_number and self.groups.filter(
-            name__in=[self.Role.STUDENT, self.Role.TEACHER]
-        ).exists():
+        if (
+            self.pk
+            and not self.employee_number
+            and self.groups.filter(
+                name__in=[self.Role.STUDENT, self.Role.TEACHER]
+            ).exists()
+        ):
             raise ValidationError({"employee_number": "Для этой роли нужен номер ИСУ."})
         return super().save(*args, **kwargs)
 
@@ -64,7 +76,9 @@ class CustomUser(AbstractUser):
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(approval_status="pending", approved_by=None, approved_at=None)
+                    models.Q(
+                        approval_status="pending", approved_by=None, approved_at=None
+                    )
                     | (
                         models.Q(
                             approval_status="approved",
@@ -107,11 +121,15 @@ class Program(models.Model):
 
 class ManagerProgram(models.Model):
     manager = models.ForeignKey(
-        CustomUser, on_delete=models.CASCADE, related_name="program_assignments",
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="program_assignments",
         limit_choices_to={"groups__name": CustomUser.Role.MANAGER},
     )
     program = models.ForeignKey(
-        Program, on_delete=models.CASCADE, related_name="manager_assignments",
+        Program,
+        on_delete=models.CASCADE,
+        related_name="manager_assignments",
     )
 
     class Meta:
@@ -236,8 +254,10 @@ def _membership_constraints(prefix, user_field, unit_field):
                 (unit_field, RangeOperators.EQUAL),
                 (
                     models.Func(
-                        "start_date", "end_date",
-                        function="DATERANGE", output_field=DateRangeField(),
+                        "start_date",
+                        "end_date",
+                        function="DATERANGE",
+                        output_field=DateRangeField(),
                     ),
                     RangeOperators.OVERLAPS,
                 ),
@@ -259,7 +279,9 @@ class MembershipPeriod(models.Model):
             return
         # Reject reversed dates before PostgreSQL constructs the exclusion range.
         if self.end_date and self.end_date <= self.start_date:
-            raise ValidationError({"end_date": "Дата выхода должна быть позже даты вступления."})
+            raise ValidationError(
+                {"end_date": "Дата выхода должна быть позже даты вступления."}
+            )
 
 
 class StudentFlow(MembershipPeriod):
@@ -296,13 +318,20 @@ class EventStatus(models.TextChoices):
 class Event(models.Model):
     flow = models.ForeignKey(Flow, on_delete=models.CASCADE, related_name="events")
     event_name = models.CharField(max_length=100)
-    event_type = models.CharField(max_length=20, choices=EventType, default=EventType.OTHER)
-    status = models.CharField(max_length=12, choices=EventStatus, default=EventStatus.DRAFT)
+    event_type = models.CharField(
+        max_length=20, choices=EventType, default=EventType.OTHER
+    )
+    status = models.CharField(
+        max_length=12, choices=EventStatus, default=EventStatus.DRAFT
+    )
     cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
     cancellation_reason = models.TextField(blank=True)
     created_by = models.ForeignKey(
-        CustomUser, on_delete=models.PROTECT, related_name="created_events",
-        null=True, editable=False,
+        CustomUser,
+        on_delete=models.PROTECT,
+        related_name="created_events",
+        null=True,
+        editable=False,
     )
     start_time = models.DateTimeField(db_index=True)
     end_time = models.DateTimeField()
@@ -325,10 +354,12 @@ class Event(models.Model):
                 name="event_general_capacity",
             ),
             models.CheckConstraint(
-                condition=models.Q(event_type__in=EventType.values), name="event_type_valid"
+                condition=models.Q(event_type__in=EventType.values),
+                name="event_type_valid",
             ),
             models.CheckConstraint(
-                condition=models.Q(status__in=EventStatus.values), name="event_status_valid"
+                condition=models.Q(status__in=EventStatus.values),
+                name="event_status_valid",
             ),
             models.CheckConstraint(
                 condition=(
@@ -348,9 +379,7 @@ class Event(models.Model):
 
 class EventSlot(models.Model):
     start_time = models.DateTimeField()
-    event = models.ForeignKey(
-        Event, on_delete=models.CASCADE, related_name="slots"
-    )
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="slots")
 
     class Meta:
         ordering = ["event__start_time", "start_time"]
@@ -372,11 +401,15 @@ class StudentEvent(models.Model):
         related_name="student_events",
     )
     slot = models.ForeignKey(
-        EventSlot, on_delete=models.PROTECT, related_name="student_events",
-        null=True, blank=True,
+        EventSlot,
+        on_delete=models.PROTECT,
+        related_name="student_events",
+        null=True,
+        blank=True,
     )
-    status = models.CharField(max_length=12, choices=RegistrationStatus,
-                              default=RegistrationStatus.CONFIRMED)
+    status = models.CharField(
+        max_length=12, choices=RegistrationStatus, default=RegistrationStatus.CONFIRMED
+    )
     queued_at = models.DateTimeField(null=True, blank=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -394,17 +427,28 @@ class StudentEvent(models.Model):
         ordering = ["event__start_time", "created_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["event", "user"], condition=~models.Q(status=RegistrationStatus.CANCELLED),
+                fields=["event", "user"],
+                condition=~models.Q(status=RegistrationStatus.CANCELLED),
                 name="one_active_registration_per_student",
             ),
             models.UniqueConstraint(
-                fields=["slot"], condition=models.Q(status=RegistrationStatus.CONFIRMED),
+                fields=["slot"],
+                condition=models.Q(status=RegistrationStatus.CONFIRMED),
                 name="one_confirmed_registration_per_slot",
             ),
             models.CheckConstraint(
-                condition=models.Q(status=RegistrationStatus.WAITING, slot__isnull=True,
-                                   queued_at__isnull=False, confirmed_at__isnull=True)
-                | models.Q(status__in=[RegistrationStatus.CONFIRMED, RegistrationStatus.CANCELLED]),
+                condition=models.Q(
+                    status=RegistrationStatus.WAITING,
+                    slot__isnull=True,
+                    queued_at__isnull=False,
+                    confirmed_at__isnull=True,
+                )
+                | models.Q(
+                    status__in=[
+                        RegistrationStatus.CONFIRMED,
+                        RegistrationStatus.CANCELLED,
+                    ]
+                ),
                 name="registration_valid_status_and_queue",
             ),
         ]

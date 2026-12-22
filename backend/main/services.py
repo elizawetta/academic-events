@@ -6,7 +6,15 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from . import enrollment
-from .models import RegistrationStatus, Event, EventGroup, EventStatus, Group, TeacherSubjects, TeacherSubjectsEvent
+from .models import (
+    Event,
+    EventGroup,
+    EventStatus,
+    Group,
+    RegistrationStatus,
+    TeacherSubjects,
+    TeacherSubjectsEvent,
+)
 
 
 class EventService:
@@ -32,16 +40,26 @@ class EventService:
         if not teacher_ids:
             raise ValidationError({"status": "Для публикации нужен преподаватель."})
         if not groups and not event.event_flows.exists():
-            raise ValidationError({"group_ids": "Выберите группы или потоки для публикации."})
+            raise ValidationError(
+                {"group_ids": "Выберите группы или потоки для публикации."}
+            )
         if event.is_scheduled:
             minutes = event.time_on_one_student
-            if not minutes or minutes <= 0 or minutes > (event.end_time - event.start_time).total_seconds() / 60:
-                raise ValidationError({"time_on_one_student": "Укажите допустимую длительность слота."})
+            if (
+                not minutes
+                or minutes <= 0
+                or minutes > (event.end_time - event.start_time).total_seconds() / 60
+            ):
+                raise ValidationError(
+                    {"time_on_one_student": "Укажите допустимую длительность слота."}
+                )
             if not event.slots.filter(
                 start_time__gte=event.start_time,
-                start_time__lte=event.end_time - timedelta(minutes=minutes)
+                start_time__lte=event.end_time - timedelta(minutes=minutes),
             ).exists():
-                raise ValidationError({"status": "Для публикации нужен хотя бы один полный слот."})
+                raise ValidationError(
+                    {"status": "Для публикации нужен хотя бы один полный слот."}
+                )
 
     @staticmethod
     def check_event_conflict(groups, start_time, end_time, exclude_event_id=None):
@@ -51,7 +69,8 @@ class EventService:
         """
         conflicting_events = Event.objects.filter(
             status=EventStatus.PUBLISHED,
-            start_time__lt=end_time, end_time__gt=start_time
+            start_time__lt=end_time,
+            end_time__gt=start_time,
         )
 
         if exclude_event_id:
@@ -123,10 +142,16 @@ class EventService:
         # Создание мероприятия в транзакции
         with transaction.atomic():
             if data.get("status") == EventStatus.CANCELLED:
-                raise ValidationError({"status": "Нельзя создать отменённое мероприятие."})
+                raise ValidationError(
+                    {"status": "Нельзя создать отменённое мероприятие."}
+                )
             if data.get("cancellation_reason"):
-                raise ValidationError({"cancellation_reason": "Причину можно указать только при отмене."})
-            event = Event.objects.create(**{**data, "created_by": teacher, "cancelled_at": None})
+                raise ValidationError(
+                    {"cancellation_reason": "Причину можно указать только при отмене."}
+                )
+            event = Event.objects.create(
+                **{**data, "created_by": teacher, "cancelled_at": None}
+            )
 
             TeacherSubjectsEvent.objects.create(
                 teacher_subject=TeacherSubjects.objects.get(
@@ -159,13 +184,22 @@ class EventService:
         enrollment.validate_settings(data, event)
         new_status = data.get("status", event.status)
         if event.status == EventStatus.PUBLISHED and new_status == EventStatus.DRAFT:
-            raise ValidationError({"status": "Нельзя вернуть опубликованное мероприятие в черновики."})
-        if new_status == EventStatus.CANCELLED and event.status != EventStatus.PUBLISHED:
-            raise ValidationError({"status": "Отменить можно только опубликованное мероприятие."})
+            raise ValidationError(
+                {"status": "Нельзя вернуть опубликованное мероприятие в черновики."}
+            )
+        if (
+            new_status == EventStatus.CANCELLED
+            and event.status != EventStatus.PUBLISHED
+        ):
+            raise ValidationError(
+                {"status": "Отменить можно только опубликованное мероприятие."}
+            )
         if new_status == EventStatus.CANCELLED:
             event.cancelled_at = timezone.now()
         elif data.get("cancellation_reason"):
-            raise ValidationError({"cancellation_reason": "Причину можно указать только при отмене."})
+            raise ValidationError(
+                {"cancellation_reason": "Причину можно указать только при отмене."}
+            )
         start = data.get("start_time", event.start_time)
         end = data.get("end_time", event.end_time)
         if start >= end:
@@ -196,24 +230,37 @@ class EventService:
 
         warnings = []
         if not confirm_conflicts and new_status != EventStatus.CANCELLED:
-            warnings = EventService.get_conflict_warnings(
-                effective_groups, start, end, exclude_event_id=event.pk
-            ) or []
-            overlaps = TeacherSubjectsEvent.objects.filter(
-                event__status=EventStatus.PUBLISHED,
-                teacher_subject__teacher_id__in=teacher_ids,
-                event__start_time__lt=end,
-                event__end_time__gt=start,
-            ).exclude(event=event).select_related("teacher_subject", "event")
+            warnings = (
+                EventService.get_conflict_warnings(
+                    effective_groups, start, end, exclude_event_id=event.pk
+                )
+                or []
+            )
+            overlaps = (
+                TeacherSubjectsEvent.objects.filter(
+                    event__status=EventStatus.PUBLISHED,
+                    teacher_subject__teacher_id__in=teacher_ids,
+                    event__start_time__lt=end,
+                    event__end_time__gt=start,
+                )
+                .exclude(event=event)
+                .select_related("teacher_subject", "event")
+            )
             for assignment in overlaps:
                 other = assignment.event
-                warnings.append({
-                    "teacher_id": assignment.teacher_subject.teacher_id,
-                    "conflicting_events": [{
-                        "id": other.pk, "name": other.event_name,
-                        "start": other.start_time, "end": other.end_time,
-                    }],
-                })
+                warnings.append(
+                    {
+                        "teacher_id": assignment.teacher_subject.teacher_id,
+                        "conflicting_events": [
+                            {
+                                "id": other.pk,
+                                "name": other.event_name,
+                                "start": other.start_time,
+                                "end": other.end_time,
+                            }
+                        ],
+                    }
+                )
             if warnings:
                 return None, warnings
 
@@ -234,7 +281,8 @@ class EventService:
             )
         if event.status == EventStatus.CANCELLED:
             event.student_events.exclude(status=RegistrationStatus.CANCELLED).update(
-                status=RegistrationStatus.CANCELLED, cancelled_at=event.cancelled_at,
+                status=RegistrationStatus.CANCELLED,
+                cancelled_at=event.cancelled_at,
                 cancellation_reason=event.cancellation_reason or "Мероприятие отменено",
                 updated_at=event.cancelled_at,
             )

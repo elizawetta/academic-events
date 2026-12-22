@@ -18,7 +18,7 @@
 cd backend
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 cp .env.example .env
 python -c 'import secrets; print("SECRET_KEY=" + secrets.token_urlsafe(64))' >> .env
 ```
@@ -34,13 +34,20 @@ python manage.py runserver
 
 ## Проверки
 
-В каталоге `backend/` с активным виртуальным окружением выполните
+[Backend CI](.github/workflows/backend-ci.yml) проверяет изменения бэкенда и самого workflow в PR в `main` и при обновлении `main`. Для PR только с изменениями фронтенда или Markdown выполняется лишь определение изменённых файлов. Полный запуск вручную доступен в GitHub Actions.
+
+Для разработки используйте `requirements-dev.txt`. Он включает зависимости приложения из `requirements.txt`, Black, Ruff и типы для библиотек. В каталоге `backend/` с активным виртуальным окружением выполните
 
 ```sh
+python -m black --check --diff .
+python -m ruff check .
+python -m pip check
 python manage.py check
 python manage.py makemigrations --check --dry-run
-python manage.py test
+python manage.py test --noinput
 ```
+
+В CI перед тестами дополнительно выполняется `python manage.py migrate --noinput` на пустой PostgreSQL 18. Black и Ruff пропускают сгенерированные миграции. Для исправления импортов и форматирования выполните `python -m ruff check --fix .`, затем `python -m black .`.
 
 [Роли, мероприятия и запись через API](backend/README.md)
 

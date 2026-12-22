@@ -15,10 +15,19 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.urls import path, re_path, include
+from django.urls import include, path
 from rest_framework import routers
 
-from .views import *
+from .views import (
+    CustomUserViewSet,
+    EventSlotViewSet,
+    EventViewSet,
+    GroupViewSet,
+    ProgramViewSet,
+    StudentEventViewSet,
+    SubjectViewSet,
+    TeacherSubjectsViewSet,
+)
 
 router = routers.DefaultRouter()
 

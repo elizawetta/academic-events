@@ -17,6 +17,6 @@ case "${1:-help}" in
     db-stop) pg_ctl -D .local/postgres stop -m fast ;;
     run) exec .venv/bin/python manage.py runserver 127.0.0.1:8000 ;;
     manage) shift; exec .venv/bin/python manage.py "$@" ;;
-    install) exec uv pip install --python .venv/bin/python -r requirements.txt ;;
+    install) exec uv pip install --python .venv/bin/python -r requirements-dev.txt ;;
     *) echo 'Usage: sh scripts/local.sh {db-start|db-stop|run|manage <args>|install}' ;;
 esac

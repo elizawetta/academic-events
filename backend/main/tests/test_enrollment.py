@@ -3,7 +3,8 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..models import RegistrationStatus as Status, StudentEvent
+from ..models import RegistrationStatus as Status
+from ..models import StudentEvent
 from .base import EventTestCase, create_user
 
 
@@ -14,19 +15,28 @@ class EnrollmentTests(EventTestCase):
         self.start = timezone.now() + timedelta(days=1)
         self.students = [
             create_user(
-                f"student{i}", "student", approval_status="approved",
-                approved_by=self.teacher, approved_at=timezone.now(),
-            ) for i in range(4)
+                f"student{i}",
+                "student",
+                approval_status="approved",
+                approved_by=self.teacher,
+                approved_at=timezone.now(),
+            )
+            for i in range(4)
         ]
         for user in self.students:
-            user.user_groups.create(group_id=self.group_ids[0], start_date=timezone.localdate())
+            user.user_groups.create(
+                group_id=self.group_ids[0], start_date=timezone.localdate()
+            )
 
     def setup_event(self, scheduled=False, **kwargs):
         self.event = self.create_event(
-            group_ids=self.group_ids, is_scheduled=scheduled,
+            group_ids=self.group_ids,
+            is_scheduled=scheduled,
             status="draft" if scheduled else "published",
-            start_time=self.start.isoformat(), end_time=(self.start + timedelta(hours=2)).isoformat(),
-            time_on_one_student=15 if scheduled else None, **kwargs,
+            start_time=self.start.isoformat(),
+            end_time=(self.start + timedelta(hours=2)).isoformat(),
+            time_on_one_student=15 if scheduled else None,
+            **kwargs,
         )
         self.detail = f"/main/events/{self.event.pk}/"
         if scheduled:
@@ -40,7 +50,9 @@ class EnrollmentTests(EventTestCase):
 
     def join(self, i, expected=201, **kwargs):
         self.client.force_authenticate(self.students[i])
-        response = self.client.post(self.url, {"event": self.event.pk, **kwargs}, format="json")
+        response = self.client.post(
+            self.url, {"event": self.event.pk, **kwargs}, format="json"
+        )
         self.assertEqual(response.status_code, expected, response.data)
         return response.data
 
@@ -77,19 +89,27 @@ class EnrollmentTests(EventTestCase):
         self.assertIsNotNone(promoted.confirmed_at)
         self.assertEqual(self.join(0)["queue_position"], 2)
         self.cancel(1, second)
-        self.assertEqual(self.event.student_events.get(status="confirmed").user, self.students[2])
-        self.assertEqual(self.event.student_events.filter(status="cancelled").count(), 2)
+        self.assertEqual(
+            self.event.student_events.get(status="confirmed").user, self.students[2]
+        )
+        self.assertEqual(
+            self.event.student_events.filter(status="cancelled").count(), 2
+        )
 
     def test_capacity_increase_and_removal(self):
         self.setup_event(capacity=1, waitlist_enabled=True)
         for i in range(4):
             self.join(i)
         self.change(capacity=2)
-        self.assertEqual(self.event.student_events.filter(status="confirmed").count(), 2)
+        self.assertEqual(
+            self.event.student_events.filter(status="confirmed").count(), 2
+        )
         self.change(400, capacity=1)
         self.change(400, waitlist_enabled=False)
         self.change(capacity=None)
-        self.assertEqual(self.event.student_events.filter(status="confirmed").count(), 4)
+        self.assertEqual(
+            self.event.student_events.filter(status="confirmed").count(), 4
+        )
 
     def test_free_slot_required_then_reallocated_with_history(self):
         self.setup_event(scheduled=True, waitlist_enabled=True)
@@ -102,7 +122,9 @@ class EnrollmentTests(EventTestCase):
         self.assertIsNone(second["slot"])
         self.cancel(0, first)
         self.assertEqual(self.slot.student_events.count(), 2)
-        self.assertEqual(self.slot.student_events.get(status="confirmed").user, self.students[1])
+        self.assertEqual(
+            self.slot.student_events.get(status="confirmed").user, self.students[1]
+        )
         with self.assertRaises(IntegrityError), transaction.atomic():
             self.slot.student_events.create(event=self.event, user=self.students[3])
 
@@ -113,14 +135,18 @@ class EnrollmentTests(EventTestCase):
         self.join(2)
         self.students[1].user_groups.all().delete()
         self.client.force_authenticate(self.teacher)
-        response = self.client.post("/main/event-slots/", {
-            "event": self.event.pk, "start_time": self.start + timedelta(minutes=15)
-        }, format="json")
+        response = self.client.post(
+            "/main/event-slots/",
+            {"event": self.event.pk, "start_time": self.start + timedelta(minutes=15)},
+            format="json",
+        )
         self.assertEqual(response.status_code, 201, response.data)
         skipped = self.students[1].student_events.get()
         self.assertEqual(skipped.status, "cancelled")
         self.assertTrue(skipped.cancellation_reason)
-        self.assertEqual(self.students[2].student_events.get().slot_id, response.data["id"])
+        self.assertEqual(
+            self.students[2].student_events.get().slot_id, response.data["id"]
+        )
 
     def test_waiting_student_can_leave_and_rejoin(self):
         self.setup_event(capacity=1, waitlist_enabled=True)
@@ -138,7 +164,9 @@ class EnrollmentTests(EventTestCase):
         self.setup_event()
         self.students[0].user_groups.all().delete()
         self.join(0, 403)
-        self.students[0].student_flows.create(flow=self.flow, start_date=timezone.localdate())
+        self.students[0].student_flows.create(
+            flow=self.flow, start_date=timezone.localdate()
+        )
         self.join(0, 403)
         self.event.event_flows.create(flow=self.flow)
         self.join(0)
@@ -155,9 +183,14 @@ class EnrollmentTests(EventTestCase):
         self.join(0)
         self.join(1)
         self.change(status="cancelled", cancellation_reason="Перенос")
-        self.assertEqual(self.event.student_events.filter(
-            status="cancelled", cancellation_reason="Перенос", cancelled_at__isnull=False,
-        ).count(), 2)
+        self.assertEqual(
+            self.event.student_events.filter(
+                status="cancelled",
+                cancellation_reason="Перенос",
+                cancelled_at__isnull=False,
+            ).count(),
+            2,
+        )
         self.join(2, 400)
 
     def test_registration_closed_at_start(self):

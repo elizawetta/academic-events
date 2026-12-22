@@ -11,12 +11,19 @@ class StudentGroupTests(TestCase):
             program_number="09.03.03", program_name="ПИ", start_date="2025-09-01"
         )
         cls.group = Group.objects.create(
-            program=program, name_group="K3339",
-            start_date="2025-09-01", end_date="2029-07-01",
+            program=program,
+            name_group="K3339",
+            start_date="2025-09-01",
+            end_date="2029-07-01",
         )
-        cls.user = CustomUser.objects.create_user(username="student", employee_number="123456")
+        cls.user = CustomUser.objects.create_user(
+            username="student", employee_number="123456"
+        )
         cls.first = StudentGroup.objects.create(
-            user=cls.user, group=cls.group, start_date="2025-09-01", end_date="2026-02-01"
+            user=cls.user,
+            group=cls.group,
+            start_date="2025-09-01",
+            end_date="2026-02-01",
         )
 
     def test_return_preserves_previous_period(self):
@@ -39,11 +46,19 @@ class StudentGroupTests(TestCase):
             ("2026-04-01", "2026-04-01"),
             ("2026-04-01", "2026-03-01"),
         ):
-            with self.subTest(start=start, end=end), self.assertRaises(IntegrityError), transaction.atomic():
-                self.user.user_groups.create(group=self.group, start_date=start, end_date=end)
+            with (
+                self.subTest(start=start, end=end),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                self.user.user_groups.create(
+                    group=self.group, start_date=start, end_date=end
+                )
 
     def test_another_student_can_join_same_group(self):
-        other = CustomUser.objects.create_user(username="other", employee_number="123457")
+        other = CustomUser.objects.create_user(
+            username="other", employee_number="123457"
+        )
         other.user_groups.create(
             group=self.group, start_date="2025-09-01", end_date="2026-02-01"
         )

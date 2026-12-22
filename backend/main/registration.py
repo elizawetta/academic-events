@@ -12,7 +12,9 @@ class RegistrationSerializer(UserCreatePasswordRetypeSerializer):
         extra_kwargs = {
             **getattr(UserCreatePasswordRetypeSerializer.Meta, "extra_kwargs", {}),
             "employee_number": {
-                "required": True, "allow_null": False, "allow_blank": False,
+                "required": True,
+                "allow_null": False,
+                "allow_blank": False,
                 "trim_whitespace": False,
             },
         }

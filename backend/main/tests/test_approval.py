@@ -19,15 +19,19 @@ class ProfileApprovalTests(APITestCase):
 
     def test_registration_cannot_set_approval(self):
         for i, url in enumerate(("/auth/users/", "/main/users/")):
-            response = self.client.post(url, {
-                "username": f"student{i}",
-                "email": f"student{i}@example.org",
-                "employee_number": str(300000 + i),
-                "password": "Example-pass-2027!",
-                "re_password": "Example-pass-2027!",
-                "approval_status": "approved",
-                "approved_by": self.admin.pk,
-            }, format="json")
+            response = self.client.post(
+                url,
+                {
+                    "username": f"student{i}",
+                    "email": f"student{i}@example.org",
+                    "employee_number": str(300000 + i),
+                    "password": "Example-pass-2027!",
+                    "re_password": "Example-pass-2027!",
+                    "approval_status": "approved",
+                    "approved_by": self.admin.pk,
+                },
+                format="json",
+            )
             self.assertEqual(response.status_code, 201, response.data)
             user = CustomUser.objects.get(username=f"student{i}")
             self.assertEqual(user.approval_status, "pending")
@@ -69,7 +73,15 @@ class ProfileApprovalTests(APITestCase):
             {"approval_status": "approved"},
             {"approved_by": self.admin},
             {"approval_status": "invalid"},
-            {"approval_status": "approved", "approved_by": self.user, "approved_at": timezone.now()},
+            {
+                "approval_status": "approved",
+                "approved_by": self.user,
+                "approved_at": timezone.now(),
+            },
         ):
-            with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
+            with (
+                self.subTest(fields=fields),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
                 CustomUser.objects.filter(pk=self.user.pk).update(**fields)

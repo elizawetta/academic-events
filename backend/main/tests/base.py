@@ -8,7 +8,9 @@ from ..models import CustomUser, Event, Flow, Group, Program, Subject, TeacherSu
 
 def create_user(username, role, **kwargs):
     user = CustomUser.objects.create_user(
-        username=username, employee_number=str(100000 + CustomUser.objects.count()), **kwargs
+        username=username,
+        employee_number=str(100000 + CustomUser.objects.count()),
+        **kwargs,
     )
     user.groups.add(AuthGroup.objects.get(name=role))
     return user

@@ -1,5 +1,5 @@
-from django.contrib import admin
 from django.apps import apps
+from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm
 from django.utils import timezone
@@ -35,7 +35,12 @@ class ProfileForm(UserChangeForm):
 @admin.register(CustomUser)
 class ProfileAdmin(UserAdmin):
     form = ProfileForm
-    list_display = (*UserAdmin.list_display, "approval_status", "approved_by", "approved_at")
+    list_display = (
+        *UserAdmin.list_display,
+        "approval_status",
+        "approved_by",
+        "approved_at",
+    )
     list_filter = ("approval_status", *UserAdmin.list_filter)
     readonly_fields = ("approval_status", "approved_by", "approved_at")
     actions = ["approve_profiles"]
@@ -50,11 +55,17 @@ class ProfileAdmin(UserAdmin):
     @admin.action(permissions=["approve"], description="Подтвердить выбранные профили")
     def approve_profiles(self, request, queryset):
         now = timezone.now()
-        count = queryset.filter(
-            approval_status=CustomUser.ApprovalStatus.PENDING, is_active=True
-        ).exclude(pk=request.user.pk).update(
-            approval_status=CustomUser.ApprovalStatus.APPROVED,
-            approved_by=request.user, approved_at=now, updated_at=now,
+        count = (
+            queryset.filter(
+                approval_status=CustomUser.ApprovalStatus.PENDING, is_active=True
+            )
+            .exclude(pk=request.user.pk)
+            .update(
+                approval_status=CustomUser.ApprovalStatus.APPROVED,
+                approved_by=request.user,
+                approved_at=now,
+                updated_at=now,
+            )
         )
         self.message_user(request, f"Подтверждено профилей — {count}.")
 
