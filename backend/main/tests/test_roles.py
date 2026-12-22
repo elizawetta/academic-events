@@ -11,12 +11,16 @@ from ..models import CustomUser
 
 class RoleTests(APITestCase):
     def setUp(self):
-        self.user = CustomUser.objects.create_user(username="test", employee_number="012345")
+        self.user = CustomUser.objects.create_user(
+            username="test", employee_number="012345"
+        )
         self.teacher = Group.objects.get(name="teacher")
         self.manager = Group.objects.get(name="manager")
 
     def test_multiple_roles_in_profile_and_list(self):
-        self.user.groups.add(self.teacher, self.manager, Group.objects.create(name="other"))
+        self.user.groups.add(
+            self.teacher, self.manager, Group.objects.create(name="other")
+        )
         self.client.force_authenticate(self.user)
         for data in (
             self.client.get("/auth/users/me/").json(),
@@ -28,7 +32,9 @@ class RoleTests(APITestCase):
     def test_cannot_remove_number_for_teacher(self):
         self.user.groups.add(self.manager, self.teacher)
         self.client.force_authenticate(self.user)
-        response = self.client.patch("/auth/users/me/", {"employee_number": None}, format="json")
+        response = self.client.patch(
+            "/auth/users/me/", {"employee_number": None}, format="json"
+        )
         self.assertEqual(response.status_code, 400)
         self.user.employee_number = None
         with self.assertRaises(ValidationError):
@@ -55,7 +61,9 @@ class RoleTests(APITestCase):
             self.assertEqual(response.status_code, 400)
             response = self.client.post(url, data, format="json")
             self.assertEqual(response.status_code, 201, response.data)
-            self.assertEqual(CustomUser.objects.get(username=data["username"]).roles, ["student"])
+            self.assertEqual(
+                CustomUser.objects.get(username=data["username"]).roles, ["student"]
+            )
 
     def test_profile_cannot_grant_privileges(self):
         self.client.force_authenticate(self.user)
@@ -77,14 +85,17 @@ class RoleTests(APITestCase):
         admin = CustomUser.objects.create_superuser(username="admin")
         self.client.force_login(admin)
         url = reverse("admin:main_customuser_change", args=[self.user.pk])
-        response = self.client.post(url, {
-            "username": self.user.username,
-            "employee_number": self.user.employee_number,
-            "groups": [self.manager.pk, self.teacher.pk],
-            "date_joined_0": "2026-01-01",
-            "date_joined_1": "12:00:00",
-            "is_active": "on",
-        })
+        response = self.client.post(
+            url,
+            {
+                "username": self.user.username,
+                "employee_number": self.user.employee_number,
+                "groups": [self.manager.pk, self.teacher.pk],
+                "date_joined_0": "2026-01-01",
+                "date_joined_1": "12:00:00",
+                "is_active": "on",
+            },
+        )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.user.roles, ["manager", "teacher"])
 
@@ -97,7 +108,9 @@ class RoleMigrationTests(TransactionTestCase):
         try:
             old_user = state.apps.get_model("main", "CustomUser")
             for i, role in enumerate(("student", "teacher", "admin", "manager")):
-                old_user.objects.create(username=role, role=role, employee_number=str(100000+i))
+                old_user.objects.create(
+                    username=role, role=role, employee_number=str(100000 + i)
+                )
         finally:
             MigrationExecutor(connection).migrate(target)
         self.assertEqual(CustomUser.objects.count(), 4)

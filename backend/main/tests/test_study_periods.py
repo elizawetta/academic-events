@@ -5,9 +5,16 @@ from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
-from ..models import CustomUser, Flow, Group, Program, StudentFlow, StudentGroup, Subject
+from ..models import (
+    CustomUser,
+    Flow,
+    Group,
+    Program,
+    StudentFlow,
+    StudentGroup,
+    Subject,
+)
 from ..serializers import FlowSerializer, GroupSerializer, StudentFlowSerializer
-
 
 START = date(2026, 9, 1)
 END = date(2027, 2, 1)
@@ -18,8 +25,11 @@ def create_flow(subject_model, flow_model):
         subject_number="01", subject_name="БД", type="lecture"
     )
     return flow_model.objects.create(
-        subject=subject, flow_name="Л1", flow_type="lecture",
-        start_date=START, end_date=END,
+        subject=subject,
+        flow_name="Л1",
+        flow_type="lecture",
+        start_date=START,
+        end_date=END,
     )
 
 
@@ -51,10 +61,17 @@ class StudyPeriodTests(TestCase):
     def test_rejects_overlaps_and_invalid_dates(self):
         self.join("2026-10-01", "2026-11-01")
         for start, end in [
-            (START, START), (END, START), (START, "2026-10-02"),
-            ("2026-10-15", None), ("2026-10-01", "2026-11-01"),
+            (START, START),
+            (END, START),
+            (START, "2026-10-02"),
+            ("2026-10-15", None),
+            ("2026-10-01", "2026-11-01"),
         ]:
-            with self.subTest(start=start, end=end), self.assertRaises(IntegrityError), transaction.atomic():
+            with (
+                self.subTest(start=start, end=end),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
                 self.join(start, end)
 
     def test_open_period_blocks_second_entry_only_for_same_pair(self):
@@ -64,17 +81,24 @@ class StudyPeriodTests(TestCase):
         self.flow.students_in_flow.create(
             student=CustomUser.objects.create_user(username="other"), start_date=START
         )
-        self.student.student_flows.create(flow=create_flow(Subject, Flow), start_date=START)
+        self.student.student_flows.create(
+            flow=create_flow(Subject, Flow), start_date=START
+        )
 
     def test_database_checks_dates_on_group_and_flow_updates(self):
         for unit in (self.group, self.flow):
             for end in (START, date(2026, 8, 31)):
-                with self.subTest(unit=unit, end=end), self.assertRaises(IntegrityError), transaction.atomic():
+                with (
+                    self.subTest(unit=unit, end=end),
+                    self.assertRaises(IntegrityError),
+                    transaction.atomic(),
+                ):
                     type(unit).objects.filter(pk=unit.pk).update(end_date=end)
 
     def test_partial_updates_validate_against_existing_date(self):
         for serializer, instance in (
-            (GroupSerializer, self.group), (FlowSerializer, self.flow),
+            (GroupSerializer, self.group),
+            (FlowSerializer, self.flow),
             (StudentFlowSerializer, self.join(START, END)),
         ):
             for data in ({"start_date": END}, {"end_date": START}):
@@ -99,7 +123,10 @@ class StudyPeriodTests(TestCase):
         ):
             membership.start_date = END
             membership.end_date = START
-            with self.subTest(model=type(membership)), self.assertRaises(ValidationError):
+            with (
+                self.subTest(model=type(membership)),
+                self.assertRaises(ValidationError),
+            ):
                 membership.full_clean()
 
 

@@ -20,13 +20,17 @@ class ManagerProgramTests(TestCase):
             )
             for number, name in [("09.03.03", "ПИ"), ("09.03.04", "ИС")]
         ]
-        cls.assignment = ManagerProgram.objects.create(manager=cls.manager, program=cls.first)
+        cls.assignment = ManagerProgram.objects.create(
+            manager=cls.manager, program=cls.first
+        )
 
     def test_multiple_programs_and_managers(self):
         self.other.groups.add(self.role)
         ManagerProgram.objects.create(manager=self.manager, program=self.second)
         ManagerProgram.objects.create(manager=self.other, program=self.first)
-        self.assertQuerySetEqual(Program.for_manager(self.manager), [self.first, self.second])
+        self.assertQuerySetEqual(
+            Program.for_manager(self.manager), [self.first, self.second]
+        )
         self.assertQuerySetEqual(Program.for_manager(self.other), [self.first])
         self.assertEqual(self.first.manager_assignments.count(), 2)
 
@@ -55,11 +59,17 @@ class ManagerProgramTests(TestCase):
         self.other.groups.add(Group.objects.get(name=CustomUser.Role.ADMIN))
         self.client.force_login(self.other)
         url = reverse("admin:main_managerprogram_add")
-        response = self.client.post(url, {"manager": self.other.pk, "program": self.second.pk})
+        response = self.client.post(
+            url, {"manager": self.other.pk, "program": self.second.pk}
+        )
         self.assertIn("manager", response.context["adminform"].form.errors)
-        response = self.client.post(url, {"manager": self.manager.pk, "program": self.second.pk})
+        response = self.client.post(
+            url, {"manager": self.manager.pk, "program": self.second.pk}
+        )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(self.manager.program_assignments.filter(program=self.second).exists())
+        self.assertTrue(
+            self.manager.program_assignments.filter(program=self.second).exists()
+        )
 
     def test_manager_cannot_assign_program_to_self(self):
         self.client.force_login(self.manager)
@@ -68,4 +78,6 @@ class ManagerProgramTests(TestCase):
             {"manager": self.manager.pk, "program": self.second.pk},
         )
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(self.manager.program_assignments.filter(program=self.second).exists())
+        self.assertFalse(
+            self.manager.program_assignments.filter(program=self.second).exists()
+        )

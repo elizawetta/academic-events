@@ -1,7 +1,26 @@
+from django.db import models
 from rest_framework import serializers
+
 from . import enrollment
+from .models import (
+    CustomUser,
+    Event,
+    EventFlow,
+    EventGroup,
+    EventSlot,
+    Flow,
+    Group,
+    Program,
+    ProgramSubjects,
+    RegistrationStatus,
+    StudentEvent,
+    StudentFlow,
+    StudentGroup,
+    Subject,
+    TeacherSubjects,
+    TeacherSubjectsEvent,
+)
 from .registration import RegistrationSerializer
-from .models import *
 
 
 class UserNumberSerializer(serializers.ModelSerializer):
@@ -35,7 +54,13 @@ class CustomUserSerializer(UserNumberSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "approval_status", "approved_at"]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "approval_status",
+            "approved_at",
+        ]
 
     def validate(self, attrs):
         if {"approval_status", "approved_by", "approved_at"} & self.initial_data.keys():
@@ -44,9 +69,17 @@ class CustomUserSerializer(UserNumberSerializer):
             )
         if {"role", "roles", "groups"} & self.initial_data.keys():
             raise serializers.ValidationError({"roles": "Роли назначаются в админке."})
-        if self.instance and attrs.get("employee_number", self.instance.employee_number) is None:
-            if set(self.instance.roles) & {CustomUser.Role.STUDENT, CustomUser.Role.TEACHER}:
-                raise serializers.ValidationError({"employee_number": "Для этой роли нужен номер ИСУ."})
+        if (
+            self.instance
+            and attrs.get("employee_number", self.instance.employee_number) is None
+        ):
+            if set(self.instance.roles) & {
+                CustomUser.Role.STUDENT,
+                CustomUser.Role.TEACHER,
+            }:
+                raise serializers.ValidationError(
+                    {"employee_number": "Для этой роли нужен номер ИСУ."}
+                )
         return attrs
 
     def get_full_name(self, obj):
@@ -56,7 +89,13 @@ class CustomUserSerializer(UserNumberSerializer):
 
 class CustomUserCreateSerializer(RegistrationSerializer):
     class Meta(RegistrationSerializer.Meta):
-        fields = (*RegistrationSerializer.Meta.fields, "first_name", "last_name", "middle_name", "tel")
+        fields = (
+            *RegistrationSerializer.Meta.fields,
+            "first_name",
+            "last_name",
+            "middle_name",
+            "tel",
+        )
 
 
 class CustomUserListSerializer(serializers.ModelSerializer):
@@ -196,7 +235,9 @@ class EventListSerializer(EventSerializer):
     def get_is_registered(self, obj):
         request = self.context.get("request")
         if request and request.user.is_authenticated:
-            return obj.student_events.filter(user=request.user, status=RegistrationStatus.CONFIRMED).exists()
+            return obj.student_events.filter(
+                user=request.user, status=RegistrationStatus.CONFIRMED
+            ).exists()
         return False
 
 
@@ -235,7 +276,8 @@ class TeacherSubjectsSerializer(serializers.ModelSerializer):
     )
     subject_name = serializers.CharField(source="subject.subject_name", read_only=True)
     teacher_id = serializers.PrimaryKeyRelatedField(
-        source="teacher", queryset=CustomUser.objects.filter(groups__name=CustomUser.Role.TEACHER)
+        source="teacher",
+        queryset=CustomUser.objects.filter(groups__name=CustomUser.Role.TEACHER),
     )
     teacher_str = serializers.CharField(source="teacher.get_full_name", read_only=True)
 
@@ -287,7 +329,9 @@ class LegacyTimeMixin:
         if hasattr(data, "keys") and "time" in data:
             field = self.time_field
             if field in data and str(data[field]) != str(data["time"]):
-                raise serializers.ValidationError({"time": f"Значения time и {field} различаются."})
+                raise serializers.ValidationError(
+                    {"time": f"Значения time и {field} различаются."}
+                )
             data = data.copy()
             data[field] = data["time"]
         return super().to_internal_value(data)
@@ -300,7 +344,11 @@ class EventSlotSerializer(LegacyTimeMixin, serializers.ModelSerializer):
     def validate_event(self, event):
         from .services import EventService
 
-        if not EventService.visible_events(self.context["request"].user).filter(pk=event.pk).exists():
+        if (
+            not EventService.visible_events(self.context["request"].user)
+            .filter(pk=event.pk)
+            .exists()
+        ):
             raise serializers.ValidationError("Мероприятие недоступно.")
         return event
 
@@ -319,8 +367,14 @@ class StudentEventSerializer(LegacyTimeMixin, serializers.ModelSerializer):
         model = StudentEvent
         fields = "__all__"
         read_only_fields = (
-            "user", "status", "queued_at", "confirmed_at", "cancelled_at",
-            "cancellation_reason", "note_teacher", "is_visit",
+            "user",
+            "status",
+            "queued_at",
+            "confirmed_at",
+            "cancelled_at",
+            "cancellation_reason",
+            "note_teacher",
+            "is_visit",
         )
         validators = []  # Active uniqueness is checked under the event lock.
 
@@ -335,23 +389,34 @@ class StudentEventSerializer(LegacyTimeMixin, serializers.ModelSerializer):
 
     def validate(self, attrs):
         user = self.context["request"].user
-        if "user" in self.initial_data and str(self.initial_data["user"]) != str(user.pk):
-            raise serializers.ValidationError({"user": "Записаться можно только за себя."})
+        if "user" in self.initial_data and str(self.initial_data["user"]) != str(
+            user.pk
+        ):
+            raise serializers.ValidationError(
+                {"user": "Записаться можно только за себя."}
+            )
         if self.instance and any(key in attrs for key in ("event", "slot")):
-            raise serializers.ValidationError("Для смены времени отмените запись и запишитесь заново.")
+            raise serializers.ValidationError(
+                "Для смены времени отмените запись и запишитесь заново."
+            )
         return attrs
 
     def create(self, validated_data):
         return enrollment.register(
-            self.context["request"].user, validated_data.pop("event").pk, **validated_data
+            self.context["request"].user,
+            validated_data.pop("event").pk,
+            **validated_data,
         )
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         user = self.context["request"].user
-        if not user.is_superuser and not instance.event.teacher_assignments.filter(
-            teacher_subject__teacher=user
-        ).exists():
+        if (
+            not user.is_superuser
+            and not instance.event.teacher_assignments.filter(
+                teacher_subject__teacher=user
+            ).exists()
+        ):
             data.pop("note_teacher", None)
             if instance.user_id != user.pk:
                 for key in ("note_student", "is_visit", "cancellation_reason"):

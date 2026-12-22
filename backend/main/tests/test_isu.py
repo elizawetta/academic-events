@@ -25,7 +25,8 @@ class IsuNumberTests(APITestCase):
             for value in ("", "12345", "1234567", "12a456", " 123456", "１２３４５６"):
                 with self.subTest(path=path, value=value):
                     response = self.client.post(
-                        path, {"username": "student", "employee_number": value},
+                        path,
+                        {"username": "student", "employee_number": value},
                         format="json",
                     )
                     self.assertEqual(response.status_code, 400)
@@ -43,10 +44,16 @@ class IsuNumberTests(APITestCase):
             self.assertIn("employee_number", response.data)
         user.refresh_from_db()
         self.assertEqual(user.employee_number, "123456")
-        self.assertEqual(self.client.patch(url, {"employee_number": "123456"}).status_code, 200)
+        self.assertEqual(
+            self.client.patch(url, {"employee_number": "123456"}).status_code, 200
+        )
 
     def test_database_enforces_format_and_uniqueness(self):
         CustomUser.objects.create(username="a", employee_number="123456")
         for value in ("123456", "12345", "12A456", ""):
-            with self.subTest(value=value), self.assertRaises(IntegrityError), transaction.atomic():
+            with (
+                self.subTest(value=value),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
                 CustomUser.objects.create(username="b", employee_number=value)

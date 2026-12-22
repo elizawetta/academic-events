@@ -18,7 +18,7 @@
 cd backend
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 cp .env.example .env
 python -c 'import secrets; print("SECRET_KEY=" + secrets.token_urlsafe(64))' >> .env
 ```
@@ -34,13 +34,27 @@ python manage.py runserver
 
 ## Проверки
 
-В каталоге `backend/` с активным виртуальным окружением выполните
+[Backend CI](.github/workflows/backend-ci.yml) проверяет изменения бэкенда и самого workflow в PR в `main` и при обновлении `main`. Если PR меняет только фронтенд или Markdown, шаги с Django и PostgreSQL пропускаются. Полный запуск вручную доступен в GitHub Actions.
+
+Для разработки используйте `requirements-dev.txt`. Он включает зависимости приложения из `requirements.txt`, Black, Ruff и типы для библиотек. В каталоге `backend/` с активным виртуальным окружением выполните
 
 ```sh
+python -m black --check --diff .
+python -m ruff check .
+python -m pip check
 python manage.py check
 python manage.py makemigrations --check --dry-run
-python manage.py test
+python manage.py test --noinput
 ```
+
+В CI перед тестами дополнительно выполняется `python manage.py migrate --noinput` на пустой PostgreSQL 18. Black и Ruff пропускают сгенерированные миграции. Для исправления импортов и форматирования выполните `python -m ruff check --fix .`, затем `python -m black .`.
+
+CI-08 измеряет покрытие строк приложения `main` без тестов и миграций. Порог — 80%. Таблица с непокрытыми строками доступна в сводке запуска GitHub Actions.
+
+[Security](.github/workflows/backend-security.yml) запускается для всех PR в `main` при открытии, повторном открытии и обновлении ветки, после каждого push в `main`, по понедельникам в 06:17 UTC и вручную.
+
+- CI-09 устанавливает зависимости бэкенда и разработки в отдельное окружение. Затем pip-audit проверяет полный список установленных версий из `pip freeze`, включая транзитивные зависимости. Инструмент аудита находится вне проверяемого окружения.
+- В CI-10 Gitleaks проверяет всю историю, достижимую из проверяемого коммита, включая код фронтенда и документацию. Секреты в выводе скрыты.
 
 [Роли, мероприятия и запись через API](backend/README.md)
 

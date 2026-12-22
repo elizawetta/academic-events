@@ -20,7 +20,9 @@ class TeacherSubjectsTests(APITestCase):
         cls.other = Subject.objects.create(
             subject_number="102", subject_name="Алгоритмы", type="lecture"
         )
-        cls.link = TeacherSubjects.objects.create(teacher=cls.teacher, subject=cls.subject)
+        cls.link = TeacherSubjects.objects.create(
+            teacher=cls.teacher, subject=cls.subject
+        )
 
     def setUp(self):
         self.client.force_authenticate(user=self.admin)
@@ -63,7 +65,9 @@ class TeacherSubjectsTests(APITestCase):
             {"subject_id": self.subject.pk},
         ):
             with self.subTest(fields=fields):
-                response = self.client.post(self.url, self.payload | fields, format="json")
+                response = self.client.post(
+                    self.url, self.payload | fields, format="json"
+                )
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(TeacherSubjects.objects.count(), 1)
 

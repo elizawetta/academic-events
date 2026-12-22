@@ -1,0 +1,107 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "!backend/**/*.md"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        name: Detect backend changes
+        run: |
+          # Compare the PR merge commit with its first parent (the target branch).
+          backend=true
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --name-only --no-renames HEAD^1 HEAD -- backend/ \
+              .github/workflows/backend-ci.yml ':(exclude,glob)backend/**/*.md' > "$RUNNER_TEMP/changes"
+            if [[ ! -s "$RUNNER_TEMP/changes" ]]; then
+              backend=false
+            fi
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Backend checks
+    needs: changes
+    if: always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: academic_events_ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d academic_events_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_NAME: academic_events_ci
+      DB_USER: ci
+      DB_PASSWORD: ci
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DEBUG: "False"
+      SECRET_KEY: django-tests-only-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: CI-01 · Black
+        run: python -m black --check --diff .
+      - name: CI-02 · Ruff
+        run: python -m ruff check --output-format=github .
+      - name: CI-03 · Dependency compatibility
+        run: python -m pip check
+      - name: CI-04 · Django system checks
+        run: python manage.py check
+      - name: CI-05 · Missing migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: CI-06 · Migrate empty PostgreSQL database
+        run: python manage.py migrate --noinput
+      - name: CI-07 · Django tests
+        run: python -m coverage run manage.py test --noinput
+      - name: CI-08 · Coverage
+        shell: bash
+        run: |
+          echo '### Backend coverage' >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown | tee -a "$GITHUB_STEP_SUMMARY"

@@ -7,7 +7,9 @@ from .models import CustomUser
 
 
 @receiver(m2m_changed, sender=CustomUser.groups.through)
-def require_isu_for_membership(sender, instance, action, reverse, pk_set, using, **kwargs):
+def require_isu_for_membership(
+    sender, instance, action, reverse, pk_set, using, **kwargs
+):
     if action != "pre_add" or not pk_set:
         return
     required = (CustomUser.Role.STUDENT, CustomUser.Role.TEACHER)
@@ -16,8 +18,16 @@ def require_isu_for_membership(sender, instance, action, reverse, pk_set, using,
             return
         user_ids = pk_set
     else:
-        if not Group.objects.using(using).filter(pk__in=pk_set, name__in=required).exists():
+        if (
+            not Group.objects.using(using)
+            .filter(pk__in=pk_set, name__in=required)
+            .exists()
+        ):
             return
         user_ids = [instance.pk]
-    if CustomUser.objects.using(using).filter(pk__in=user_ids, employee_number=None).exists():
+    if (
+        CustomUser.objects.using(using)
+        .filter(pk__in=user_ids, employee_number=None)
+        .exists()
+    ):
         raise ValidationError("Студентам и преподавателям требуется номер ИСУ.")

@@ -117,7 +117,9 @@ class EventUpdateTests(EventTestCase):
         )
 
     def test_second_teacher_conflict_requires_confirmation(self):
-        other = Event.objects.create(**(self.payload | {"flow": self.flow, "status": "published"}))
+        other = Event.objects.create(
+            **(self.payload | {"flow": self.flow, "status": "published"})
+        )
         other.teacher_assignments.create(teacher_subject=self.link)
         response = self.client.put(self.url, self.payload, format="json")
         self.assertEqual(response.status_code, 409)
@@ -134,7 +136,9 @@ class EventUpdateTests(EventTestCase):
         self.assertEqual(self.event.event_name, "Экзамен")
 
     def test_touching_times_allowed_and_stored_groups_checked_on_overlap(self):
-        other = Event.objects.create(**(self.payload | {"flow": self.flow, "status": "published"}))
+        other = Event.objects.create(
+            **(self.payload | {"flow": self.flow, "status": "published"})
+        )
         other.groups.create(group_id=self.group_ids[0])
         for hour, expected in ((12, 200), (13, 409)):
             response = self.client.patch(

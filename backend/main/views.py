@@ -1,16 +1,35 @@
+from rest_framework import filters, permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
-from rest_framework import filters
-
 from rest_framework.response import Response
-from rest_framework import status
-from django.utils import timezone
+
 from . import enrollment
+from .models import (
+    CustomUser,
+    Event,
+    EventSlot,
+    EventStatus,
+    Group,
+    Program,
+    StudentEvent,
+    Subject,
+    TeacherSubjects,
+)
+from .serializers import (
+    CustomUserCreateSerializer,
+    CustomUserListSerializer,
+    CustomUserSerializer,
+    EventCreateSerializer,
+    EventListSerializer,
+    EventSerializer,
+    EventSlotSerializer,
+    EventUpdateSerializer,
+    GroupSerializer,
+    ProgramSerializer,
+    StudentEventSerializer,
+    SubjectSerializer,
+    TeacherSubjectsSerializer,
+)
 from .services import EventService
-
-# Create your views here.
-
-from rest_framework import viewsets, permissions
-from .serializers import *
 
 
 class ProfileAccess(permissions.IsAuthenticated):
@@ -76,10 +95,14 @@ class EventSlotViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def perform_create(self, serializer):
-        serializer.instance = enrollment.add_slot(self.request.user, **serializer.validated_data)
+        serializer.instance = enrollment.add_slot(
+            self.request.user, **serializer.validated_data
+        )
 
     def get_queryset(self):
-        return self.queryset.filter(event__in=EventService.visible_events(self.request.user))
+        return self.queryset.filter(
+            event__in=EventService.visible_events(self.request.user)
+        )
 
 
 class EventViewSet(viewsets.ModelViewSet):
@@ -122,10 +145,12 @@ class EventViewSet(viewsets.ModelViewSet):
         )
         if warnings:
             return Response(
-                {"warnings": {
-                    "message": "Для сохранения подтвердите пересечения расписания",
-                    "conflicts": warnings,
-                }},
+                {
+                    "warnings": {
+                        "message": "Для сохранения подтвердите пересечения расписания",
+                        "conflicts": warnings,
+                    }
+                },
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(self.get_serializer(event).data)
@@ -176,4 +201,6 @@ class StudentEventViewSet(viewsets.ModelViewSet):
             instance.save(update_fields=["note_student", "updated_at"])
 
     def get_queryset(self):
-        return self.queryset.filter(event__in=EventService.visible_events(self.request.user))
+        return self.queryset.filter(
+            event__in=EventService.visible_events(self.request.user)
+        )
