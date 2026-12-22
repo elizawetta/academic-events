@@ -99,4 +99,9 @@ jobs:
       - name: CI-06 · Migrate empty PostgreSQL database
         run: python manage.py migrate --noinput
       - name: CI-07 · Django tests
-        run: python manage.py test --noinput
+        run: python -m coverage run manage.py test --noinput
+      - name: CI-08 · Coverage
+        shell: bash
+        run: |
+          echo '### Backend coverage' >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown | tee -a "$GITHUB_STEP_SUMMARY"
